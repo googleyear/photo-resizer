@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal Photo Resizer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #f5f5f7;
+            --card-bg: #ffffff;
+            --text: #1d1d1f;
+            --accent: #0071e3;
+            --border: #d2d2d7;
+            --success: #28a745;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+            margin: 0;
+        }
+
+        .container {
+            max-width: 500px;
+            width: 100%;
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+            box-sizing: border-box;
+        }
+
+        h2 { margin-top: 0; font-weight: 600; text-align: center; color: var(--accent); }
+        p.subtitle { text-align: center; font-size: 14px; color: #6e6e73; margin-top: -10px; margin-bottom: 25px; }
+
+        .grid-inputs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .input-group { margin-bottom: 15px; }
+
+        label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #424245; }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-family: inherit;
+            font-size: 14px;
+            transition: border-color 0.2s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+            margin-top: 10px;
+        }
+
+        button:active { transform: scale(0.98); }
+        button:hover { opacity: 0.9; }
+
+        #previewContainer {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border);
+            text-align: center;
+            display: none;
+        }
+
+        canvas {
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            max-width: 100%;
+            height: auto;
+            background: #eee;
+        }
+
+        .info {
+            font-size: 13px;
+            font-weight: 600;
+            margin: 12px 0;
+        }
+
+        .download-btn { background-color: var(--success); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Photo Resizer</h2>
+    <p class="subtitle">Custom Dimensions & File Size</p>
+    
+    <div class="input-group">
+        <label>Full Name (Optional Overlay)</label>
+        <input type="text" id="userName" placeholder="e.g. JOHN DOE">
+    </div>
+
+    <div class="grid-inputs">
+        <div class="input-group">
+            <label>Width (px)</label>
+            <input type="number" id="targetWidth" value="150">
+        </div>
+        <div class="input-group">
+            <label>Height (px)</label>
+            <input type="number" id="targetHeight" value="200">
+        </div>
+    </div>
+
+    <div class="grid-inputs">
+        <div class="input-group">
+            <label>Max Size (KB)</label>
+            <input type="number" id="targetKB" value="30">
+        </div>
+        <div class="input-group">
+            <label>Date (Optional)</label>
+            <input type="date" id="photoDate">
+        </div>
+    </div>
+
+    <div class="input-group">
+        <label>Select Image</label>
+        <input type="file" id="imageInput" accept="image/*">
+    </div>
+
+    <button onclick="processImage()">Generate Preview</button>
+
+    <div id="previewContainer">
+        <label>Preview Result</label>
+        <div id="canvasWrapper"></div>
+        <p id="fileSizeInfo" class="info"></p>
+        <button id="downloadBtn" class="download-btn">Download JPG</button>
+    </div>
+</div>
+
+<script>
+    function processImage() {
+        const name = document.getElementById('userName').value.toUpperCase();
+        const dateInput = document.getElementById('photoDate').value;
+        const fileInput = document.getElementById('imageInput');
+        
+        const width = parseInt(document.getElementById('targetWidth').value);
+        const height = parseInt(document.getElementById('targetHeight').value);
+        const maxKB = parseInt(document.getElementById('targetKB').value);
+
+        if (!fileInput.files[0] || !width || !height) {
+            alert("Please select a file and enter dimensions.");
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = new Image();
+            img.onload = function() {
+                // Create dynamic canvas
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+
+                // 1. Fill background and draw image
+                ctx.fillStyle = "white";
+                ctx.fillRect(0, 0, width, height);
+
+                // Calculate Cover fit
+                const ratio = Math.max(width / img.width, height / img.height);
+                const nw = img.width * ratio;
+                const nh = img.height * ratio;
+                ctx.drawImage(img, (width - nw) / 2, (height - nh) / 2, nw, nh);
+
+                // 2. Text Overlay (Only if name or date provided)
+                if (name || dateInput) {
+                    const barHeight = height * 0.2; // 20% of height for bar
+                    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+                    ctx.fillRect(0, height - barHeight, width, barHeight);
+
+                    ctx.fillStyle = "black";
+                    ctx.textAlign = "center";
+                    
+                    if (name && dateInput) {
+                        ctx.font = `bold ${Math.max(10, width/12)}px Inter, Arial`;
+                        ctx.fillText(name, width/2, height - (barHeight/1.8));
+                        const d = new Date(dateInput);
+                        const fmtDate = `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+                        ctx.font = `${Math.max(9, width/14)}px Inter, Arial`;
+                        ctx.fillText(fmtDate, width/2, height - (barHeight/5));
+                    } else {
+                        ctx.font = `bold ${Math.max(10, width/10)}px Inter, Arial`;
+                        ctx.fillText(name || dateInput, width/2, height - (barHeight/2.5));
+                    }
+                }
+
+                displayResult(canvas, maxKB);
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(fileInput.files[0]);
+    }
+
+    function displayResult(canvas, maxKB) {
+        const container = document.getElementById('previewContainer');
+        const wrapper = document.getElementById('canvasWrapper');
+        const info = document.getElementById('fileSizeInfo');
+        const dlBtn = document.getElementById('downloadBtn');
+
+        wrapper.innerHTML = '';
+        wrapper.appendChild(canvas);
+        container.style.display = 'block';
+
+        // Quality Compression Logic
+        let quality = 0.9;
+        let dataUrl = canvas.toDataURL('image/jpeg', quality);
+        let sizeKB = (dataUrl.length * 0.75) / 1024;
+
+        // Iteratively reduce quality to meet KB target
+        while (sizeKB > maxKB && quality > 0.1) {
+            quality -= 0.05;
+            dataUrl = canvas.toDataURL('image/jpeg', quality);
+            sizeKB = (dataUrl.length * 0.75) / 1024;
+        }
+
+        info.innerText = `Final Size: ${sizeKB.toFixed(2)} KB`;
+        info.style.color = sizeKB <= maxKB ? "green" : "red";
+
+        dlBtn.onclick = () => {
+            const link = document.createElement('a');
+            link.download = `resized_image_${Date.now()}.jpg`;
+            link.href = dataUrl;
+            link.click();
+        };
+    }
+</script>
+
+</body>
+</html>
